@@ -23,7 +23,7 @@ const tips={"r":["Suma los cobros por rentar canchas en el mes. Si la clase ya i
 function hint(k,l){return '<button type="button" class="hint" data-key="'+k+'" aria-label="'+t('Ayuda sobre ','Help with ')+esc(l)+'" onmouseenter="showTip(this)" onmouseleave="later()" onfocus="if(this.matches(\':focus-visible\'))showTip(this)" onblur="later()" onclick="lockTip(this)">?</button>'}
 function closeTip(){clearTimeout(delay);if(anchor)anchor.removeAttribute('aria-describedby');anchor=null;pin=false;$('tip').hidden=true}
 function later(){if(!pin)delay=setTimeout(closeTip,240)}
-function showTip(b){clearTimeout(delay);if(pin&&anchor!==b)return;closeTip();anchor=b;let el=$('tip');el.innerHTML='<button aria-label="'+t('Cerrar','Close')+'" onclick="closeTip()">×</button>'+esc(tips[b.dataset.key][+en]);el.hidden=false;b.setAttribute('aria-describedby','tip');let r=b.getBoundingClientRect();el.style.left=Math.max(6,Math.min(innerWidth-el.offsetWidth-8,r.left-12))+'px';el.style.top=Math.max(6,Math.min(innerHeight-el.offsetHeight-6,r.bottom+el.offsetHeight+10<innerHeight?r.bottom+5:r.top-el.offsetHeight-5))+'px'}
+function showTip(b){if(idx===3&&b.dataset.key==='price')tips.price=opts[3].people===1?['Lo que te paga todo el grupo por una sesión. No incluyas lo que pagan directo a la otra sede.','The total the group pays you per session. Exclude fees paid directly to the venue.']:personTip;else tips.price=personTip;clearTimeout(delay);if(pin&&anchor!==b)return;closeTip();anchor=b;let el=$('tip');el.innerHTML='<button aria-label="'+t('Cerrar','Close')+'" onclick="closeTip()">×</button>'+esc(tips[b.dataset.key][+en]);el.hidden=false;b.setAttribute('aria-describedby','tip');let r=b.getBoundingClientRect();el.style.left=Math.max(6,Math.min(innerWidth-el.offsetWidth-8,r.left-12))+'px';el.style.top=Math.max(6,Math.min(innerHeight-el.offsetHeight-6,r.bottom+el.offsetHeight+10<innerHeight?r.bottom+5:r.top-el.offsetHeight-5))+'px'}
 function lockTip(b){if(pin&&anchor===b)return closeTip();closeTip();showTip(b);pin=true}
 $('tip').onmouseenter=()=>clearTimeout(delay);$('tip').onmouseleave=later;
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tip,.hint'))closeTip()});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTip()});window.addEventListener('scroll',closeTip);window.addEventListener('resize',closeTip);
@@ -34,7 +34,12 @@ function edit(el,k,i,lo,hi){let old=base.off;let money=!['delta','max','work','w
 if(i){
  let a=opts[i]
  if(k==='newrent')a.rentSet=a.newrent!==base.rent
- if(i===3&&k==='people'){if($('fprice').labels)$('fprice').labels[0].textContent=priceLabel(a)}
+ if(i===3&&k==='people'&&ok&&a.people>=1){
+ let group=a.people===1
+ if(group!==(a.groupMode??true)){a.price='';$('fprice').value='';$('fprice').setAttribute('aria-invalid','true');$('errprice').textContent=t('Escribe el nuevo precio.','Enter the new fee.')}
+ a.groupMode=group
+ if($('fprice').labels){$('fprice').labels[0].textContent=priceLabel(a);$('fprice').parentElement.querySelector('.hint').setAttribute('aria-label',t('Ayuda sobre ','Help with ')+priceLabel(a))}
+}
  for(let x of ['low','high','slots']){
  if(k===x){a[x+'Set']=el.value.trim()!=='';if(!a[x+'Set']){el.setAttribute('aria-invalid','false');el.style.borderColor='';$('err'+k).textContent=''}}
  if(!a[x+'Set'])a[x]=x==='slots'?10000:a.n
@@ -61,7 +66,7 @@ Object.assign(tips,{
  min:['Minutos adicionales por sesión, incluyendo preparación, mensajes y espera. Descuenta tiempo ya incluido en tu mes y registra viajes aparte.','Additional minutes per session including prep, messages and waiting. Subtract time already in the baseline and enter travel separately.'],
  save:['Gastos mensuales que dejas de pagar. Si dejas tu sede, registra también el margen que pierdes.','Monthly expenses that disappear. If you leave your venue, also include the margin you give up.']
 })
-const plans=()=>['',t('Pide condiciones por escrito. Antes de quitar una cancha, reconstruye una tarde completa y cuenta los partidos enteros que perderías.','Get written terms. Before dropping a court, replay a whole evening and count entire bookings lost.'),
+const personTip=tips.price;const plans=()=>['',t('Pide condiciones por escrito. Antes de quitar una cancha, reconstruye una tarde completa y cuenta los partidos enteros que perderías.','Get written terms. Before dropping a court, replay a whole evening and count entire bookings lost.'),
 t('Prueba con dos parejas que quieran la revancha. Un capitán reúne al grupo. Trabajen una jugada y repitan el partido. ¿Volverían a pagar?','Try two pairs who want a rematch. One captain brings the group. Coach one play and replay the match. Would they pay again?'),
 t('Confirma que la sede acepte entrenadores externos. Prueba dos grupos seguidos y compara lo que te queda por hora con un solo viaje.','Confirm the club allows outside coaches. Test back-to-back groups and compare earnings per hour with a single round trip.'),
 t('Prueba una sola fecha antes de comprometer dinero. ¿Qué dejarías de hacer para que quepa en tu semana?','Test one date before committing money. What would you give up to make room in your week?')]
@@ -86,8 +91,8 @@ function project(b,a,i,n=a.n){
 }
 function problem(b,a,i){
  if(a.ui&&(i===2||i===3)&&!a.explicit)return t('Anota cuántas noches libres te quedarían.','Enter how many evenings would remain free.')
- if(!valid(a,groups(i).flat())||a.people<1)return t('Revisa los campos. Usa al menos un pago por sesión y cantidades enteras para sesiones, pagos y noches.','Check the fields. Use at least one payer and whole numbers for sessions, payers and evenings.')
- if(a.high>0&&a.price===0)return t('Falta el precio por persona. Revisa Sesiones y costos.','Enter a price per payer. Check session details.')
+ if(i===3&&a.price==='')return t('Escribe el nuevo precio.','Enter the new fee.');if(!valid(a,groups(i).flat())||a.people<1)return t('Revisa los campos. Usa al menos un pago por sesión y cantidades enteras para sesiones, pagos y noches.','Check the fields. Use at least one payer and whole numbers for sessions, payers and evenings.')
+ if(a.high>0&&a.price===0)return t('Falta el precio por sesión o por persona.','Enter the group or individual fee.')
  if(a.high>0&&a.min===0&&(i===2||i===3))return t('Cuenta también tu tiempo de trabajo por sesión.','Include your work time per session.')
  if(a.save>b.rent+b.cost)return t('El ahorro supera tus gastos actuales.','Savings exceed current spending.')
  if(a.low>a.n||a.n>a.high||a.high>a.slots)return t('Abre «Mes flojo, mes fuerte y cupo». Revisa que el mes flojo ≤ esperado ≤ fuerte ≤ cupo.','Open demand and capacity. Check slow ≤ expected ≤ strong ≤ capacity.')
@@ -152,7 +157,7 @@ function results(a,i,z){
  let rows=a.ui&&!(a.lowSet&&a.highSet)?msg(t('Para comparar meses, abre «Mes flojo, mes fuerte y cupo» y llena ambos meses.','To compare months, open the demand section and enter both volumes.')):[a.low,a.n,a.high].map((n,j)=>{
  let r=project(base,a,i,n)
  return '<div class="band '+(j===1?'mid':'')+'"><b>'+[t('Flojo','Slow'),t('Esperado','Expected'),t('Fuerte','Strong')][j]+' · '+n+(Number(n)===1?t(' sesión',' session'):t(' sesiones',' sessions'))+'</b><strong>'+cash(r.amount)+'</strong><span>'+fmt(r.h)+t(' h/sem · ',' h/wk · ')+(r.ok&&r.unconfirmed?t('Falta confirmar el cupo','Confirm slots'):r.ok?t('Cumple mis metas','Meets goals'):t('Fuera de mis límites','Outside limits'))+'</span></div>'}).join('')
- return (!a.high?compare(z):'<section class="box"><h3>'+t('¿Qué pasa si cambia la demanda?','What if demand changes?')+hint('range','±')+'</h3>'+msg(t('Solo cambian las sesiones nuevas. El negocio actual se queda igual. Ajusta el mes flojo, el fuerte y el cupo arriba.','Only new sessions vary. Current business stays unchanged. Set low, high and capacity above.'))+rows+'</section>'+'<section class="box"><h3>'+t('¿Cuántas sesiones necesito?','How many sessions do I need?')+'</h3>'+line(t('Lo que me deja cada sesión','Margin per session'),cash(z.unit),'unit')+line(t('Para cubrir gastos','To cover costs'),count(z.zero),'zero')+line(t('Para igualar el mes actual','To match today'),count(z.even),'breakeven')+line(t('Para llegar a mi ingreso mínimo','To reach minimum income'),count(z.target),'need')+(a.ui&&!a.slotsSet?msg(t('Cupo sin confirmar. Anota los espacios reales para verificar tu horario.','Capacity unconfirmed. Enter real slots to check the schedule.')):line(t('Máximo con mi horario','Schedule limit'),z.limit<0?t('Ya excedido','Already over'):fmt(z.limit),'limit'))+
+ return (!a.high?compare(z):'<section class="box"><h3>'+t('¿Qué pasa si cambia la demanda?','What if demand changes?')+hint('range','±')+'</h3>'+msg(t('Solo cambian las sesiones nuevas. El negocio actual se queda igual. Ajusta el mes flojo, el fuerte y el cupo arriba.','Only new sessions vary. Current business stays unchanged. Set low, high and capacity above.'))+rows+'</section>'+'<section class="box"><h3>'+t('¿Cuántas sesiones necesito?','How many sessions do I need?')+'</h3>'+line(t('Lo que me deja cada sesión','Margin per session'),cash(z.unit),'unit')+line(t('Para cubrir gastos','To cover costs'),count(z.zero),'zero')+line(t('Para igualar el mes actual','To match today'),count(z.even),'breakeven')+line(t('Para llegar a mi ingreso mínimo','To reach minimum income'),count(z.target),'need')+(a.ui&&!a.slotsSet?msg(t('Cupo sin confirmar. Abre «Mes flojo, mes fuerte y cupo» y anota tus espacios reales.','Capacity unconfirmed. Open “Slow month, strong month and capacity” and enter real slots.')):line(t('Máximo con mi horario','Schedule limit'),z.limit<0?t('Ya excedido','Already over'):fmt(z.limit),'limit'))+
  (a.n?line(t('Precio mínimo por pago','Minimum per payer'),cash(z.priceFloor),'floor'):'')+
  (a.high&&a.min+a.travel===0?msg(t('No agregaste tiempo por sesión. Confirma que tu trabajo, mensajes y esperas ya estén incluidos.','No extra time per session. Check that work, messages and waiting are already included.')):'')+
  (z.unit<0?msg(t('Cada sesión reduce tu ingreso. Revisa el precio o el costo.','Each session lowers income. Revisit price or cost.')):'')+
